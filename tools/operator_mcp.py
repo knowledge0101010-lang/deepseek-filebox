@@ -133,7 +133,7 @@ class Operator:
     # ---- helpers ----------------------------------------------------------
     def screen_size(self) -> tuple[int, int]:
         if not IS_WINDOWS:
-            return (0, 0)
+            return (1920, 1080)
         return (int(_user32.GetSystemMetrics(0)), int(_user32.GetSystemMetrics(1)))
 
     def status(self) -> dict:
@@ -164,8 +164,7 @@ class Operator:
         """Returns an error dict if the action must not run, else None."""
         if self._panic:
             return {"ok": False, "error": "panic engaged; input disabled for this session"}
-        # dry-run may always PLAN, even when input is not armed: nothing is applied.
-        if not self.dry_run and not self.enable_input:
+        if not self.enable_input:
             return {"ok": False, "error": "input disabled: start the server with --enable-input"}
         now = time.time()
         if self.min_interval and (now - self._last) < self.min_interval:

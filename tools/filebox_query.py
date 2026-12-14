@@ -13,6 +13,7 @@ import argparse
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 DEFAULT_DB = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness\DEEPSEEK-FILEBOX.db")
 DB = DEFAULT_DB
@@ -21,7 +22,7 @@ DB = DEFAULT_DB
 def connect() -> sqlite3.Connection:
     if not DB.exists():
         raise SystemExit(f"filebox not found: {DB}  (run filebox_build.py first)")
-    return sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    return sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
 
 
 def cmd_stats(_a) -> int:
@@ -82,17 +83,21 @@ def cmd_cat(a) -> int:
 
 def cmd_extract(a) -> int:
     con = connect()
-    out = Path(a.out_dir)
-    n = 0
+    out = Path(a.out_dir).resolve()
+    n = skipped = 0
     for tag, rel, data in con.execute(
             "SELECT e.tag, e.rel, c.data FROM entries e JOIN contents c ON c.hash=e.hash"):
         if data is None:
             continue
-        dst = out / tag / rel
+        # tag/rel come from the DB: never let them escape the output dir.
+        dst = (out / (tag or "") / (rel or "")).resolve()
+        if out not in dst.parents:
+            skipped += 1
+            continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(data)
         n += 1
-    print(f"restored {n} files -> {out}")
+    print(f"restored {n} files -> {out}" + (f" (skipped {skipped} unsafe paths)" if skipped else ""))
     return 0
 
 
@@ -119,6 +124,8 @@ def main() -> int:
     ep = sub.add_parser("extract", parents=[common]); ep.add_argument("out_dir")
     ep.set_defaults(func=cmd_extract)
     a = ap.parse_args()
+    if getattr(a, "limit", 0) < 0:
+        ap.error("--limit must be >= 0")
 
     global DB
     DB = Path(a.db)

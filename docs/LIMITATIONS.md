@@ -39,5 +39,8 @@ Read this before trusting any number in this repository.
 
 11. **No secret scanning, no malware scanning, no code review.** This tool indexes and
     deduplicates bytes; it makes no claims about what those bytes do.
+    Known secret-bearing filenames (`.env*`, `*.pem`, `*.key`, `id_rsa`, …) are
+    indexed by name/size only and their contents are never stored, but a secret
+    pasted into an ordinary source file will be stored. See `../SECURITY.md`.
 12. **No provenance guarantees.** A hash proves two files are identical, not that either is
     trustworthy or licensed for reuse. Check the licences of the content you box.

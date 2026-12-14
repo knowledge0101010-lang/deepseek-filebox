@@ -19,6 +19,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 DEFAULT_DB = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness\DEEPSEEK-FILEBOX.db")
 DB = DEFAULT_DB
@@ -39,7 +40,7 @@ def main() -> int:
     if not DB.exists():
         raise SystemExit(f"filebox not found: {DB}")
 
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    con = sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
     sql = "SELECT hash, size, data FROM contents"
     if args.limit:
         sql += f" LIMIT {int(args.limit)}"

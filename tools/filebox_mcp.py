@@ -27,6 +27,7 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 DEFAULT_DB = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness\DEEPSEEK-FILEBOX.db")
 DB = DEFAULT_DB
@@ -88,7 +89,7 @@ TOOLS = [
 def connect() -> sqlite3.Connection:
     if not DB.exists():
         raise RuntimeError(f"filebox not found: {DB}")
-    return sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    return sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
 
 
 def tool_stats(_args: dict | None = None) -> dict:

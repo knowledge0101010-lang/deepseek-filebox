@@ -26,6 +26,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 HARNESS = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness")
 DB = HARNESS / "DEEPSEEK-FILEBOX.db"
@@ -36,7 +37,7 @@ BANDS = 16
 
 
 def connect() -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    return sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
 
 
 def normalize_text(b: bytes) -> str | None:

@@ -27,6 +27,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 HARNESS = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness")
 DB = HARNESS / "DEEPSEEK-FILEBOX.db"
@@ -80,7 +81,7 @@ def main() -> int:
     src_root = out / "src"
     src_root.mkdir(parents=True, exist_ok=True)
 
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    con = sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
     # hash -> 후보 경로들
     by_hash: dict[str, list[tuple[str, str, str]]] = {}
     for h, src, rel, tag in con.execute(
@@ -101,7 +102,14 @@ def main() -> int:
         obj = None
         if rep is not None:
             _, rel, tag = rep
-            dst = src_root / tag / rel
+            dst = (src_root / (tag or "") / (rel or "")).resolve()
+            if src_root.resolve() not in dst.parents:
+                mapping.append({
+                    "hash": h, "size": size, "object": None,
+                    "representative": rep[0],
+                    "all_paths": [c[0] for c in cands],
+                })
+                continue
             try:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if not dst.exists():
@@ -110,7 +118,7 @@ def main() -> int:
                     bytes_written += size or 0
                 else:
                     reused += 1
-                obj = str(dst.relative_to(out))
+                obj = str(dst.relative_to(out.resolve()))
             except OSError:
                 obj = None
         mapping.append({

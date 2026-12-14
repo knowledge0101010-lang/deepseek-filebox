@@ -22,7 +22,7 @@ classifiers = [
 dependencies = []          # standard library only
 
 [project.urls]
-Homepage = "https://github.com/"
+Homepage = "https://github.com/knowledge0101010-lang/deepseek-filebox"
 
 [tool.setuptools]
 py-modules = []

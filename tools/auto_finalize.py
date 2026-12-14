@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 HARNESS = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness")
 DB = HARNESS / "DEEPSEEK-FILEBOX.db"
@@ -36,7 +37,7 @@ def log(msg: str) -> None:
 
 
 def pending() -> int:
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    con = sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
     n = con.execute("SELECT COUNT(*) FROM entries WHERE kind='src' AND has_content=0").fetchone()[0]
     con.close()
     return n
@@ -86,7 +87,7 @@ def main() -> int:
     log(diet.strip().replace("\n", " ")[:600])
 
     log("--- 5) 최종 리포트 ---")
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    con = sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
     c = con.cursor()
     q = lambda s: c.execute(s).fetchone()[0]
     stats = {

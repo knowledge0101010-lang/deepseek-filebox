@@ -29,11 +29,16 @@ INLINE_MAX = 8 * 1024 * 1024
 SOURCE_EXTS = {
     ".py", ".pyi", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".jsonl",
     ".md", ".mdx", ".txt", ".rst", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf",
-    ".env", ".ps1", ".psm1", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".c", ".h",
+    ".ps1", ".psm1", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".c", ".h",
     ".cc", ".cpp", ".hpp", ".rs", ".go", ".java", ".kt", ".swift", ".html", ".htm",
     ".css", ".scss", ".sql", ".ipynb", ".proto", ".graphql", ".vue", ".svelte",
     ".lua", ".rb", ".php", ".pl", ".r", ".jl", ".cjo", ".dsil", ".xml", ".csv", ".tsv",
 }
+# Secret-bearing files are indexed (name/size) but their contents are NEVER
+# stored in the box: a deduplicated content store must not become a secret store.
+SECRET_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".keystore"}
+SECRET_NAMES = {"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", ".netrc",
+                "credentials", "credentials.json"}
 SKIP_DIRS = {"node_modules", "__pycache__", ".git", ".venv", "venv", ".next",
              ".cache", "dist", "build", ".gradle", ".mypy_cache", ".pytest_cache",
              "site-packages"}
@@ -86,8 +91,12 @@ def iter_files(root: Path):
 
 
 def classify(p: Path, size: int) -> str:
+    name = p.name.lower()
+    if (name.startswith(".env") or name in SECRET_NAMES
+            or p.suffix.lower() in SECRET_SUFFIXES):
+        return "blob"  # fingerprint/index only; content never stored
     ext = p.suffix.lower()
-    if ext in SOURCE_EXTS or p.name.lower().startswith(".env"):
+    if ext in SOURCE_EXTS:
         return "src" if size <= INLINE_MAX else "src-big"
     return "blob"
 
@@ -137,6 +146,11 @@ def phase_fill(con: sqlite3.Connection, limit: int, max_mb: float) -> int:
         if limit and done >= limit:
             break
         try:
+            # Re-check size at fill time: a file that grew past the cap since
+            # indexing must not be loaded whole into memory / the box.
+            if Path(src).stat().st_size > cap:
+                err += 1
+                continue
             data = Path(src).read_bytes()
             digest = hashlib.sha256(data).hexdigest()
         except OSError:
@@ -193,6 +207,8 @@ def main() -> int:
                     help='"path=tag;path=tag" 형식. 주면 기본 PLAN 을 대체한다(테스트·이식용)')
     ap.add_argument("--db", default=str(DB_PATH), help="파일함 경로")
     args = ap.parse_args()
+    if args.limit < 0 or args.max_mb <= 0:
+        ap.error("--limit must be >= 0 and --max-mb must be > 0")
 
     DB_PATH = Path(args.db)
     plan = PLAN
@@ -205,7 +221,7 @@ def main() -> int:
             path, _, tag = item.partition("=")
             plan.append((Path(path), tag or "src"))
 
-    HARNESS.mkdir(parents=True, exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     con = connect()
     t0 = time.time()
     if args.phase == "index":

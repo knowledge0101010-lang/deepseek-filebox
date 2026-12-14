@@ -18,10 +18,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sqlite3
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote as _urlquote
 
 HARNESS = Path(r"C:\Users\knowl\OneDrive\문서\deepseek-harness")
 DB = HARNESS / "DEEPSEEK-FILEBOX.db"
@@ -31,7 +33,7 @@ REPORT = HARNESS / "MERGE-DEDUPE-REPORT.md"
 def connect() -> sqlite3.Connection:
     if not DB.exists():
         raise SystemExit(f"파일함 없음: {DB}")
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+    con = sqlite3.connect(f"file:{_urlquote(str(DB))}?mode=ro", uri=True, timeout=60)
     return con
 
 
@@ -86,11 +88,13 @@ def verify(con, limit: int) -> dict:
     """저장 해시를 원본 재독으로 검증(end-to-end 정확성)."""
     c = con.cursor()
     sql = "SELECT src, hash, size FROM entries WHERE has_content=1 AND hash IS NOT NULL"
+    params: tuple = ()
     if limit:
-        sql += f" LIMIT {int(limit)}"
+        sql += " LIMIT ?"
+        params = (int(limit),)
     ok = mismatch = missing = 0
     t0 = time.time()
-    for src, stored, size in c.execute(sql):
+    for src, stored, size in c.execute(sql, params):
         p = Path(src)
         try:
             data = p.read_bytes()
@@ -126,6 +130,9 @@ def canonical(con, out_dir: Path) -> dict:
     for h, size, data in rows:
         if data is None:
             continue
+        if not re.fullmatch(r"[0-9a-f]{64}", h or ""):
+            continue  # hash is used as a filename; reject anything non-hex
+
         sub = out_dir / "objects" / h[:2]
         sub.mkdir(parents=True, exist_ok=True)
         dst = sub / h
@@ -167,6 +174,8 @@ def main() -> int:
     cn.add_argument("--out", default=r".\filebox-canonical")
     sub.add_parser("report", parents=[common])
     a = ap.parse_args()
+    if getattr(a, "limit", 0) < 0 or getattr(a, "top", 0) < 0:
+        ap.error("--limit/--top must be >= 0")
 
     if a.db:
         DB = Path(a.db)

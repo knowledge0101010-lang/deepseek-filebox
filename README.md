@@ -40,6 +40,15 @@ The file box answers three questions cheaply:
 
 ## Quickstart
 
+> **Defaults are the author's Windows layout.** Without `--db` / `--sources`
+> the tools point at `C:\Users\knowl\...` paths. On any other machine pass
+> them explicitly, e.g.
+> `python tools/filebox_build.py --phase all --sources "D:\work=work" --db .\box.db`
+> and `--db .\box.db` to the query/ops commands below.
+> Secret-bearing files (`.env*`, `*.pem`, `*.key`, `id_rsa`, …) are indexed
+> by name/size only — their contents are never stored in the box.
+> See [`SECURITY.md`](SECURITY.md).
+
 ```powershell
 # 1. index (fast: names and sizes only)
 python tools/filebox_build.py --phase index
@@ -139,6 +148,8 @@ python -m pytest tests -q          # smoke tests run on a temp fixture, no netwo
 ```
 
 CI runs the same command on push (`.github/workflows/ci.yml`).
+Without pytest, the stdlib-only checks are:
+`python -m compileall -q tools tests` plus the smoke tests under pytest in CI.
 
 ## Non-goals
 
@@ -148,4 +159,4 @@ CI runs the same command on push (`.github/workflows/ci.yml`).
 
 ## License
 
-Apache-2.0 — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE).
